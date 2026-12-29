@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="300" viewBox="0 0 1040 300" role="img" aria-labelledby="title desc">
+<title id="title">An extra twenty-five grams</title>
+<desc id="desc">Example with a scale displaying 500 g and the checkout recording 525 g at 200 rupees per kilogram. The difference is five rupees.</desc>
+<rect width="1040" height="300" rx="21" fill="#103930"/>
+<g font-family="system-ui,sans-serif" fill="#eefaf3">
+  <g font-size="16" font-family="ui-monospace,monospace" letter-spacing="1.2" fill="#c6e6d7">
+    <text x="42" y="48">FIELDBOOK  /  PRACTICE RUN 02</text>
+    <text x="995" y="48" text-anchor="end">PRICE PER KG  ·  INR 200.00</text>
+  </g>
+  <path d="M42 71h956" stroke="#41655a"/>
+  <g font-size="20" font-weight="600">
+    <text x="42" y="120">Scale</text><text x="693" y="120" text-anchor="end">500 g</text>
+    <text x="42" y="209">Checkout</text><text x="693" y="209" text-anchor="end">525 g</text>
+  </g>
+  <g fill="#30594e">
+    <rect x="42" y="139" width="650" height="14" rx="5"/>
+    <rect x="42" y="228" width="650" height="14" rx="5"/>
+  </g>
+  <rect x="42" y="139" width="619.0476" height="14" rx="5" fill="#8fe9bd"/>
+  <rect x="42" y="228" width="650" height="14" rx="5" fill="#ffc599"/>
+  <path d="M661.0476 133v41 M661.0476 220v32" stroke="#e5fff3" stroke-dasharray="3 5" stroke-width="1.4"/>
+  <rect x="742" y="94" width="256" height="174" rx="10" fill="#fcfcf5"/>
+  <g font-size="18" fill="#172b27">
+    <text x="762" y="132">Expected</text><text x="977" y="132" text-anchor="end">₹100.00</text>
+    <text x="762" y="170">Charged</text><text x="977" y="170" text-anchor="end">₹105.00</text>
+    <path d="M762 193h215" stroke="#839888" stroke-dasharray="4 4"/>
+    <text x="762" y="234" font-weight="700">Extra</text>
+    <text x="977" y="234" font-size="25" font-weight="700" fill="#9c3713" text-anchor="end">₹5.00</text>
+  </g>
+</g>
+</svg>
