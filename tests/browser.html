@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Fieldbook browser checks</title>
+<style>
+body{font:16px/1.5 system-ui;margin:24px;color:#14382a}
+a,button{font:inherit;color:#126249;margin-right:10px}iframe{display:block;background:white;border:1px solid #ccc}
+#box{max-width:100%;overflow:auto}.fail{color:#a02c08}
+</style>
+<h1 id="result">Running Fieldbook checks…</h1>
+<p><a href="../docs/index.html">Open Fieldbook</a>
+<button id="phone">Phone preview</button><button id="desktop">Laptop preview</button></p>
+<div id="errors"></div>
+<details><summary>Test log</summary><ol id="log"></ol></details>
+<div id="box"><iframe id="app" title="Test page" width="1200" height="850"></iframe></div>
+<script>
+const frame=document.getElementById("app");
+const list=document.getElementById("log");
+const statusLabel=document.getElementById("result");
+const errors=document.getElementById("errors");
+const preview=width=>{frame.width=String(width);frame.src="../docs/index.html";};
+let tests=0, failures=0;
+function check(value,label){
+  tests++;
+  const li=document.createElement("li");
+  li.textContent=(value?"Pass · ":"FAIL · ")+label;
+  if(!value){
+    failures++;li.className="fail";errors.append(li.cloneNode(true));
+  }
+  list.append(li);
+}
+function waitFrame(){return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));}
+async function run(){
+  frame.onload=null;
+  const w=frame.contentWindow, d=w.document;
+  const get=id=>d.getElementById(id), read=id=>get(id).textContent;
+  const click=id=>get(id).click();
+  const tab=id=>d.querySelector('[data-page="'+id+'"]').click();
+  const input=(id,x)=>{
+    const el=get(id);el.focus();el.value=x;
+    el.dispatchEvent(new w.Event(el.tagName==="SELECT"?"change":"input",{bubbles:true}));
+  };
+  const load=async text=>{
+    const transfer=new w.DataTransfer();
+    transfer.items.add(new w.File([text],"draft.json",{type:"application/json"}));
+    get("file").files=transfer.files;
+    await get("file").onchange({target:get("file")});
+  };
+  const captured=[];
+  const create=w.URL.createObjectURL.bind(w.URL);
+  w.URL.createObjectURL=blob=>{captured.push(blob);return create(blob);};
+  d.addEventListener("click",e=>{if(e.target.download)e.preventDefault();},true);
+  w.addEventListener("error",e=>check(false,e.message));
+  try{
+    await d.fonts.ready;
+    check(read("headline")==="₹5.00 over","expected example difference");
+    check(read("quickValue")==="₹5.00 over","mobile result immediately visible on narrow screens");
+    check(read("count")==="2 of 3 matched","one mismatch");
+    check(read("explain").includes("25 g"),"mass difference in grams");
+    check(read("target")==="₹100.00"&&read("billed")==="₹105.00","independent reference amount");
+    check(new Set([...d.querySelectorAll("[id]")].map(x=>x.id)).size===d.querySelectorAll("[id]").length,"all live IDs are unique");
+    check([...d.querySelectorAll("input,select,textarea")].every(x=>x.labels.length||x.getAttribute("aria-label")),"all input controls have labels");
+    tab("report");check(read("preview").includes("fictional"),"practice label on report");
+    click("download");check((await captured.pop().text()).includes("+₹5.00"),"actual Markdown blob");
+    tab("measure");click("correct");
+    check(read("count")==="3 of 3 matched"&&read("headline")==="Matched","example correction");
+    check(read("quickValue")==="Matched","mobile result changes after example correction");
+    click("save");const sample=await captured.pop().text();
+    check(JSON.parse(sample).mode==="practice","practice draft provenance");
+    click("fresh");check(get("confirm").open,"replace guard");
+    click("cancel");check(read("count")==="3 of 3 matched","cancel preserves changes");
+    click("fresh");click("accept");check(read("kind")==="Manual test"&&read("count")==="0 of 0 matched","new test starts empty");
+    check(get("practiceBox").hidden,"no automatic correction on real entries");
+    const pasteNumberAtCursor=(id,text)=>{
+      const field=get(id);
+      const data=new w.DataTransfer();data.setData("text/plain",text);
+      const event=new w.ClipboardEvent("paste",{clipboardData:data,cancelable:true,bubbles:true});
+      return !field.dispatchEvent(event);
+    };
+    const pasteNumber=(id,text)=>{
+      const field=get(id);field.focus();field.select();
+      return pasteNumberAtCursor(id,text);
+    };
+    check(pasteNumber("rate","200\r\n")&&get("rate").value==="200","a copied cell can include a trailing line break");
+    check(pasteNumber("rate","20\n50")&&get("rate").value==="200","two rows cannot join into one price");
+    check(pasteNumber("amount0","10\t50")&&get("amount0").value==="","two columns cannot join into one charge");
+    for(const [n,raw] of ["\t525","500\t\r\n","\n500","500\n\n","\r\n500","500\r\n\r\n","12\u202834","1234567890123456789"].entries()){
+      input("rate","200");
+      check(pasteNumber("rate",raw)&&get("rate").value==="200","ambiguous or oversized paste leaves the value intact, case "+(n+1));
+    }
+    input("rate","200");
+    const drop=new w.DataTransfer();drop.setData("text/plain","300\n500");
+    check(!get("rate").dispatchEvent(new w.DragEvent("drop",{dataTransfer:drop,bubbles:true,cancelable:true})),"a drop cannot silently combine prices");
+    get("rate").setSelectionRange(1,2);
+    check(pasteNumberAtCursor("rate","3\r\n")&&get("rate").value==="230","one-cell paste respects the selection");
+    input("rate","200");
+    input("till0","0");
+    check(read("tillValue")==="0 g"&&read("displayValue")==="—","zero till with no display yet is handled");
+    input("scale0","500");input("amount0","0");input("cycle","clean");
+    check(read("headline")==="₹100.00 under"&&read("target")==="₹100.00","logged zero is an observed undercharge");
+    check(get("till0").getAttribute("aria-invalid")==="false","zero is valid on till side");
+    input("tillUnit","g");check(get("till0").value==="0","zero survives unit conversion");input("tillUnit","kg");
+    input("till0","0,525");input("amount0","105");
+    check(read("headline")==="₹5.00 over"&&read("explain").includes("highlighted"),"known difference remains visible with a mistyped field");
+    tab("report");
+    check(read("preview").includes("Attempts with problems1")&&read("preview").includes("Unfinished attempts1"),"report counts unfinished problem once");
+    check(read("preview").includes("Problem (invalid input)")&&read("preview").includes("+₹5.00"),"details agree with the summary");
+    click("download");const issue=await captured.pop().text();
+    check(issue.includes("Attempts with problems** ` 1 `")&&issue.includes("+₹5.00")&&issue.startsWith("# Draft"),"downloaded draft records known problem");
+    tab("measure");input("cycle","pending");
+    input("rate","200");input("scale0","375");input("till0",".375");input("amount0","75");
+    check(read("headline")==="Check handling","no silent pass");
+    input("cycle","clean");check(read("headline")==="Matched","explicit handling");
+    input("scale0","375.00");
+    check(get("cycle").value==="clean","equivalent mass formatting preserves handling");
+    input("scale0","500");input("till0",".500");input("amount0","100");
+    check(get("cycle").value==="pending"&&read("count")==="0 of 1 matched","a replacement sale never inherits a pass");
+    get("amount0").dispatchEvent(new w.KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}));
+    check(d.activeElement===get("cycle")&&read("checkTitle").includes("01"),"Enter goes to handling for the same run");
+    tab("report");click("download");const edited=await captured.pop().text();
+    check(read("preview").includes("Not checked")&&edited.includes("Not checked")&&!edited.includes("All three checks passed"),"preview and Markdown drop the stale pass");
+    tab("measure");
+    input("scale0","375");input("till0",".375");input("amount0","75");input("cycle","clean");
+    input("tillUnit","g");check(get("till0").value==="375","convert to grams");
+    input("scaleUnit","kg");check(get("scale0").value==="0.375","convert to kg");
+    check(get("cycle").value==="clean"&&read("headline")==="Matched","unit conversion preserves confirmation");
+    input("till0","1,0");input("tillUnit","kg");
+    check(get("tillUnit").value==="g"&&get("till0").value==="1,0","invalid conversion preserves entry");
+    input("till0","375");input("amount0","74.99");
+    check(read("headline")==="₹0.01 under","penny under");
+    input("amount0","75");input("cycle","repeat");
+    check(read("headline")==="Check handling"&&read("count")==="0 of 1 matched","duplicate failure");
+    input("note","Duplicate after movement");input("till0","377");input("till0","375");
+    check(get("cycle").value==="repeat"&&get("note").value.includes("Duplicate"),"editing a reading retains problems and observations");
+    input("cycle","clean");input("note","A <b>literal</b> observation @example");
+    input("scale1","500");input("cycle","missing");
+    input("note","No frame");
+    check(read("count")==="1 of 2 matched","lost frame denominator");
+    tab("setup");check(!get("field-short").parentElement.hidden,"short session explanation requested");
+    input("field-model","Fixture only");input("field-short","No other reading");
+    tab("recover");input("outcome-manual","fail");
+    check(read("recoveryCount").includes("1 of 7"),"recovery independent of primary runs");
+    input("check-manual","No input");
+    tab("report");check(read("preview").startsWith("Draft"),"incomplete entries stay draft");
+    check(read("preview").includes("<b>literal</b>")&&!get("preview").querySelector("b"),"report values remain plain text");
+    check(read("preview").includes("Failed — No input"),"recovery notes in report");
+    click("save");const real=await captured.pop().text();
+    check(JSON.parse(real).setup.model==="Fixture only","draft includes setup");
+    const wouldWarn=()=>{
+      const event=new w.Event("beforeunload",{cancelable:true});w.dispatchEvent(event);return event.defaultPrevented;
+    };
+    check(wouldWarn(),"an intercepted download does not silence the leave warning for manual edits");
+    await load("{");check(read("message").includes("Could not read")&&read("preview").includes("Fixture only"),"broken JSON cannot erase entries");
+    await load("a".repeat(99001));check(read("message").includes("96 KB"),"oversize file rejected");
+    const bad=new TextEncoder().encode(real);
+    bad[real.indexOf("Fixture only")]=255;
+    await load(bad);
+    check(!get("confirm").open&&read("message").includes("UTF-8")&&read("preview").includes("Fixture only"),"damaged text is rejected before replacement");
+    if(get("confirm").open)click("cancel");
+    await load(real.replace('"mode":','"mode":"practice","mode":'));
+    check(!get("confirm").open&&/duplicate/i.test(read("message")),"draft properties must be unique");
+    if(get("confirm").open)click("cancel");
+    const nativeClipboard=Object.getOwnPropertyDescriptor(w.navigator,"clipboard");
+    Object.defineProperty(w.navigator,"clipboard",{configurable:true,value:{writeText:async()=>{throw Error("Blocked in test");}}});
+    await get("copy").onclick();
+    check(!get("copyFallback").hidden&&get("plain").value.includes("Fixture only"),"clipboard denial offers manual copy");
+    if(nativeClipboard)Object.defineProperty(w.navigator,"clipboard",nativeClipboard);
+    else delete w.navigator.clipboard;
+    await load(sample);check(get("confirm").open,"draft replacement guard");click("accept");
+    check(read("kind")==="Practice"&&read("count")==="3 of 3 matched","reopen example stays practice");
+    check(!read("preview").includes("Fixture only")&&get("plain").value===""&&get("copyFallback").hidden,"replacing a sheet clears the previous report and copy buffer");
+    await load(real);
+    check(get("note").value.includes("literal")&&get("field-model").value==="Fixture only","round trip restored observations");
+    check(!wouldWarn(),"reopened unchanged draft has no unsaved edit warning");
+    input("note","Receipt checked twice");
+    w.dispatchEvent(new w.Event("beforeprint"));
+    check(read("preview").includes("Receipt checked twice")&&!read("preview").includes("fictional"),"beforeprint regenerates current entries while off the Report tab");
+    let release;
+    const paused=new Promise(resolve=>{release=resolve;});
+    const slow={size:sample.length,text:async()=>{await paused;return sample;},arrayBuffer:async()=>{await paused;return new TextEncoder().encode(sample).buffer;}};
+    const pending=get("file").onchange({target:{files:[slow]}});
+    input("note","My change during import");release();await pending;
+    check(!get("confirm").open&&get("note").value==="My change during import"&&!get("open").disabled,"a late file read cannot interrupt newer edits");
+    if(get("confirm").open)click("cancel");
+    tab("measure");
+    click("add");check(d.querySelectorAll(".run").length===4&&get("scale3")===d.activeElement,"keyboard focus on new run");
+    click("clear");click("accept");check(d.querySelectorAll(".run").length===3,"delete extra attempt");
+    for(let i=3;i<12;i++)click("add");
+    check(get("add").disabled&&d.querySelectorAll(".run").length===12,"maximum of 12 runs");
+    input("rate","9999999.99");input("currency","CAD");
+    input("scale11","999999.999999");input("till11","999999999.999");input("amount11","99999999999999.99");
+    input("note","म".repeat(320));input("cycle","other");
+    tab("setup");input("field-steps","X".repeat(320));
+    tab("recover");input("check-disconnect","🧪".repeat(160));input("outcome-disconnect","partial");
+    tab("report");click("save");const maxDraft=await captured.pop().text();
+    await load(maxDraft);if(get("confirm").open)click("accept");
+    check(get("scale11").value==="999999.999999"&&get("check-disconnect").value==="🧪".repeat(160),"maximum precision and Unicode notes survive draft round trip");
+    get("scale11").focus();
+    check(get("note").value==="म".repeat(320)&&read("active")==="RUN 12 / 12","last run keeps its own note");
+    for(const width of [320,551,936,1440]){
+      frame.width=String(width);await waitFrame();
+      for(const id of ["measure","setup","recover","report"]){
+        tab(id);
+        check(d.documentElement.scrollWidth<=d.documentElement.clientWidth+1,"full worksheet, long text and amounts in "+id+" at "+width+"px");
+      }
+    }
+    tab("measure");get("scale11").focus();click("clear");click("cancel");
+    check(get("scale11")&&get("note").value==="म".repeat(320),"cancelling deletion preserves the twelfth attempt");
+    get("scale0").focus();click("clear");click("accept");get("scale10").focus();
+    check(!get("scale11")&&get("note").value==="म".repeat(320)&&get("cycle").value==="other","deleting the first run renumbers without detaching observations");
+    click("sample");click("accept");
+    for(const width of [320,375,430,540,551,620,692,768,934,940,1024,1168,1440]){
+      frame.width=String(width);
+      await waitFrame();
+      for(const id of ["measure","setup","recover","report"]){
+        tab(id);
+        const sw=d.documentElement.scrollWidth,cw=d.documentElement.clientWidth;
+        if(id==="measure")check((get("quick").getBoundingClientRect().width>0)===(width<=935),"compact breakdown appears only where needed at "+width+"px");
+        check(cw>0&&sw<=cw+1,id+" at "+width+"px ("+sw+"/"+cw+")");
+      }
+    }
+    frame.width="1200";tab("measure");
+  }catch(e){check(false,String(e)+" · "+e.stack);}
+  statusLabel.textContent=(tests-failures)+" / "+tests+" browser checks passed · "+failures+" failed";
+  document.getElementById("phone").onclick=()=>preview(375);
+  document.getElementById("desktop").onclick=()=>preview(1200);
+}
+frame.onload=run;
+frame.src="../docs/index.html";
+</script>
+</html>
