@@ -1,5 +1,7 @@
 # TareBench Fieldbook
 
+**[Try the ₹5 example](https://sohamproficient.github.io/tarebench-fieldbook/)** · [Download the offline worksheet](https://github.com/Sohamproficient/tarebench-fieldbook/releases/download/v0.1.2/TareBench-Fieldbook-v0.1.2.html) · [Simulate a scale with TareBench](https://github.com/Sohamproficient/tarebench)
+
 A scale shows **500 g**. The checkout records **0.525 kg** and charges **₹105** at ₹200 per kg. The arithmetic on the bill is correct. The customer still pays **₹5 extra**.
 
 ![Two bars comparing a 500 g display to a 525 g checkout, with a ₹5 difference](examples/weight-vs-charge.svg)
