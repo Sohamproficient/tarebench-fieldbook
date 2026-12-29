@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#123831">
+<meta name="description" content="Compare a weigh-in with the checkout, catch a quantity or price mismatch and make a reproducible test report. Offline, no signup.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%23123831'/%3E%3Cpath fill='%2386efc2' d='M7 10h26l-4 6H11zm5 8h16l5 12H7z'/%3E%3Cpath stroke='%23123831' stroke-width='3' d='M16 24h8'/%3E%3C/svg%3E">
+<title>TareBench Fieldbook · Scale check</title>
+<style>/*STYLES*/</style>
+</head>
+<body>
+<a href="#workspace" class="skip">Skip to workspace</a>
+<header class="top">
+  <div class="wrap menu">
+    <div class="brand">
+      <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true">
+        <rect width="40" height="40" rx="11" fill="#103b34"/>
+        <path fill="#90ecc0" d="M7 10h26l-4 6H11zm5 8h16l5 12H7z"/>
+        <path stroke="#103b34" stroke-width="3" stroke-linecap="round" d="M17 24h6"/>
+      </svg>
+      <span>TareBench</span><span class="subbrand">Fieldbook</span>
+    </div>
+    <div class="actions">
+      <button id="open" class="quiet" data-icon="open">Open draft</button>
+      <button id="save" class="outline" data-icon="save">Save draft</button>
+      <button id="fresh" class="primary" data-icon="add">New test</button>
+      <input type="file" id="file" accept=".json,application/json" hidden aria-label="Choose a Fieldbook draft">
+    </div>
+  </div>
+</header>
+<noscript>This worksheet needs JavaScript. Open it in a browser with scripts enabled.</noscript>
+<main class="wrap" id="workspace" tabindex="-1">
+  <div class="heading">
+    <div class="intro">
+      <div class="row start"><h1>Scale check</h1><span id="kind" class="tag"></span></div>
+      <p id="lead">Compare the weight on the scale with the quantity and charge on the till.</p>
+    </div>
+    <button id="sample" class="quiet" data-icon="reset">Reset example</button>
+  </div>
+  <nav aria-label="Worksheet sections" id="nav">
+    <button data-page="measure" data-icon="scale" aria-current="page">Weigh-ins</button>
+    <button data-page="setup" data-icon="setup">Setup</button>
+    <button data-page="recover" data-icon="pulse">Recovery</button>
+    <button data-page="report" data-icon="report">Report</button>
+  </nav>
+  <div id="message" role="status" aria-live="polite" aria-atomic="true"></div>
+  <section class="columns" id="measure" aria-label="Weigh-ins">
+    <button id="quick" aria-controls="breakdown">
+      <span class="mono" id="quickRun"></span><strong id="quickValue"></strong><span class="arrow" aria-hidden="true">↓</span>
+    </button>
+    <div class="paper log">
+      <div class="row spread"><h2>Reading log</h2><span id="count" class="small"></span></div>
+      <div class="config">
+        <label>Price per kg<input id="rate" aria-describedby="rateError" maxlength="18" placeholder="0.00" inputmode="decimal" autocomplete="off"></label>
+        <label>Currency<select id="currency"></select></label>
+        <label>Scale unit<select id="scaleUnit"><option>g</option><option>kg</option></select></label>
+        <label>Till unit<select id="tillUnit"><option>kg</option><option>g</option></select></label>
+      </div>
+      <div id="rateError" class="error" hidden>Enter a positive price with up to 7 digits before the decimal and 2 after. Use a decimal point, no commas.</div>
+      <div class="gridrow labels" aria-hidden="true">
+        <span>Run</span><span id="scaleHeader">Scale</span><span id="tillHeader">Till</span><span>Charged</span><span>Result</span>
+      </div>
+      <div id="runs"></div>
+      <div class="addrow row spread">
+        <button class="quiet" id="add" data-icon="add">Add attempt</button>
+        <button class="quiet" id="inspect">See breakdown ↓</button>
+        <span class="muted small" id="runHint">Press Enter in a reading to check handling.</span>
+      </div>
+      <div class="checkrun">
+        <div class="row spread">
+          <h3 id="checkTitle">Handling</h3>
+          <button id="clear" class="quiet small" data-icon="erase">Clear run</button>
+        </div>
+        <p>Did the till wait for a stable reading, add the item only once and clear the weight when the item came off?</p>
+        <label for="cycle" class="sr">Handling result for selected run</label>
+        <select id="cycle"></select>
+        <label id="notesLabel" for="note">Observation</label>
+        <textarea id="note" maxlength="320" autocomplete="off" placeholder="What happened? Leave private details out." rows="2"></textarea>
+      </div>
+    </div>
+    <div class="side">
+      <article class="instrument" aria-label="Selected run breakdown" id="breakdown" tabindex="-1">
+        <div class="row spread">
+          <div class="row start"><span class="led"></span><span id="active" class="mono"></span></div>
+          <span class="mono" id="paperCurrency"></span>
+        </div>
+        <div id="headline" aria-live="polite" aria-atomic="true"></div>
+        <p id="explain"></p>
+        <div class="bars" id="bars">
+          <div class="row spread"><span>Scale</span><strong id="displayValue"></strong></div>
+          <div class="track"><div id="displayBar"></div></div>
+          <div class="row spread"><span>Checkout</span><strong id="tillValue"></strong></div>
+          <div class="track"><div id="tillBar"></div></div>
+        </div>
+        <div class="slip">
+          <div class="row spread"><span>Expected</span><strong id="target"></strong></div>
+          <div class="row spread"><span>Charged</span><strong id="billed"></strong></div>
+          <div class="row spread delta"><strong>Difference</strong><strong id="difference"></strong></div>
+        </div>
+        <div id="rule"></div>
+      </article>
+      <div id="practiceBox" class="paper aside">
+        <h3>Try the correction</h3><p id="tip"></p>
+        <button id="correct" class="outline" data-icon="check">Fix example run 02</button>
+      </div>
+      <details class="paper help">
+        <summary>How are results calculated?</summary>
+        <p>Use a positive load on the scale. Record zero if the till actually displays zero. Leave a missing reading blank. Use a decimal point. Use up to three decimal places in grams or six in kg. Changing units converts existing values. Switching currency changes the label only.</p>
+        <p>The reference uses the displayed weight in kg and the price per kg, rounded half up to two decimals per line. Use a fictional item without tax, discounts or cash rounding. A mismatch needs investigation and may reflect different till settings.</p>
+        <p>To match, both values must agree and handling must pass. Changing a manual reading clears its previous pass. Press Enter in a reading to review handling for that run. An attempt without a usable reading can still be logged as a problem. Explain it in the observation. Empty rows are ignored.</p>
+      </details>
+      <button class="primary proceed" data-next="setup">Continue to setup <span aria-hidden="true">→</span></button>
+    </div>
+  </section>
+  <section class="columns" id="setup" hidden aria-label="Test setup">
+    <div class="paper form">
+      <h2>Test setup</h2><p>Use one device, one connection and one software build per sheet. Enter “unknown” where necessary.</p>
+      <div id="fields"></div>
+    </div>
+    <div class="side">
+      <div class="paper aside">
+        <h3>Before weighing</h3>
+        <ol><li>Use a test till with a fictional product priced by the kilogram. Cancel every basket before payment.</li>
+          <li>Start empty at zero. Wait for a stable reading, accept one item and watch for a repeated charge.</li>
+          <li>Remove the item and confirm reset. Repeat at least three times, changing the middle load.</li></ol>
+        <button class="outline" data-next="measure">Back to weigh-ins</button>
+      </div>
+      <div class="paper aside"><h3>Keep it anonymous</h3><p>Omit serial numbers, customer information, receipts, credentials, business names and account details. All entries may appear in exports.</p></div>
+      <button class="primary proceed" data-next="recover">Continue to recovery <span aria-hidden="true">→</span></button>
+    </div>
+  </section>
+  <section class="columns" id="recover" hidden aria-label="Recovery checks">
+    <div class="paper form">
+      <h2>Recovery and fallback</h2><p>Record what you observed. Leave any check you could not safely perform as untested.</p>
+      <div id="checks"></div>
+    </div>
+    <div class="side">
+      <div class="paper aside">
+        <h3 id="recoveryCount"></h3><p id="recoveryNote"></p>
+        <p>Check one condition at a time, using the device’s normal controls. A pause with the port open and a disconnected cable are different events.</p>
+      </div>
+      <button class="primary proceed" data-next="report">Review report <span aria-hidden="true">→</span></button>
+    </div>
+  </section>
+  <section class="columns" id="report" hidden aria-label="Report preview">
+    <article id="preview" class="paper"></article>
+    <div class="side">
+      <div class="paper aside">
+        <h2 id="reportTitle">Report</h2><p id="reportNote"></p><ul id="gaps"></ul>
+        <p class="small">Check every line for private information. The Markdown file is for sharing. Use Save draft to continue editing later.</p>
+        <button class="primary full" data-icon="copy" id="copy">Copy Markdown</button>
+        <button class="outline full" data-icon="save" id="download">Download .md</button>
+        <button class="quiet full" data-icon="print" id="print">Print report</button>
+        <div id="copyFallback" hidden><label for="plain">Select all and copy manually</label><textarea readonly id="plain" rows="8"></textarea></div>
+      </div>
+      <button class="outline proceed" data-next="measure">Back to weigh-ins</button>
+    </div>
+  </section>
+</main>
+<footer class="wrap row spread">
+  <span id="stateLabel"></span><span>Fieldbook 0.1.2 · Offline · No automatic saving</span>
+</footer>
+<dialog id="confirm" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+  <h2 id="confirmTitle"></h2><p id="confirmText"></p>
+  <div class="row end"><button class="outline" id="cancel" autofocus>Cancel</button><button class="primary" id="accept"></button></div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>/*APPLICATION*/</script>
+</body>
+</html>
